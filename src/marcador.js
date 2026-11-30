@@ -609,6 +609,9 @@ async function modalHistorico() {
       }
       const fs = filas.map(r => r.fecha).sort()
       await C.supabase.from('config').upsert({ clave: 'mm_carga', valor: { fecha: new Date().toISOString(), filas: filas.length, hasta: fs[fs.length - 1] }, updated_at: new Date().toISOString() })
+      // Mi Marcador lee una tabla que se calcula una vez al día: con el histórico nuevo se recalcula ya.
+      info.textContent = 'Recalculando Mi Marcador…'
+      const rf = await C.supabase.rpc('mm_refrescar'); if (rf.error) throw rf.error
       C.closeModal(); C.toast(`Histórico actualizado: ${num(filas.length)} registros.`)
       if (sel) abrir(sel)
     } catch (er) {
