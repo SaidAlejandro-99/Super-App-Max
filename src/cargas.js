@@ -7,6 +7,8 @@
 //  - Programación ("Prog. Personal" de NOVEDADES NÓMINA): línea, grupo y turno de cada persona.
 // Las funciones leer* no tocan la pantalla ni la base de datos (se prueban aparte).
 
+import { cargarXLSX } from './xlsx.js'
+
 const norm = s => String(s == null ? '' : s).normalize('NFD').replace(/[̀-ͯ]/g, '').replace(/\s+/g, ' ').trim().toUpperCase()
 // Las celdas vacías con formato de fecha llegan como 1899/1900: no son fechas reales.
 // Si la celda no tiene formato de fecha llega como número de serie de Excel (46330 = 4-nov-2026).
@@ -129,6 +131,7 @@ async function leerArchivo(k, f) {
   await new Promise(r => setTimeout(r, 30))
   try {
     const buf = await f.arrayBuffer()
+    await cargarXLSX()
     const nombres = window.XLSX.read(buf, { type: 'array', bookSheets: true }).SheetNames
     // Si cambian el nombre de la hoja (V3, 2027…) se toma la del número más alto; las "VIEJA" no.
     const ultimoNumero = n => +((n.match(/\d+/g) || ['0']).pop())

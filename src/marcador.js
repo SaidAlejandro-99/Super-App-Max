@@ -4,6 +4,7 @@
 //   la frase, el destacado y recarga el histórico desde el Excel.
 // La tarjeta nunca recibe cédulas: la base de datos solo entrega lo que se muestra.
 import './marcador.css'
+import { cargarXLSX } from './xlsx.js'
 
 const esc = s => String(s == null ? '' : s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]))
 const ico = (id, extra = '') => `<svg class="ico" ${extra}><use href="#i-${id}"/></svg>`
@@ -584,6 +585,7 @@ async function modalHistorico() {
     await new Promise(r => setTimeout(r, 30))
     try {
       const buf = await f.arrayBuffer()
+      await cargarXLSX()
       const nombres = window.XLSX.read(buf, { type: 'array', bookSheets: true }).SheetNames
       const hoja = nombres.find(n => /bi\s*horario/i.test(n)) || nombres[0]
       const wb = window.XLSX.read(buf, { type: 'array', cellDates: true, dense: true, sheets: [hoja] })

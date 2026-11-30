@@ -8,6 +8,7 @@ import * as bihorario from './bihorario.js'
 import * as personal from './personal.js'
 import * as marcador from './marcador.js'
 import * as cargas from './cargas.js'
+import { cargarXLSX } from './xlsx.js'
 
 /* ---------- estado ---------- */
 const D = {
@@ -888,9 +889,9 @@ function dlImg() {
 }
 
 /* ---------- export ---------- */
-function exportExcel() {
+async function exportExcel() {
   if (!dbReady) { toast('Espera a que carguen los datos.'); return }
-  if (!window.XLSX) { toast('No se pudo cargar el generador de Excel. Revisa la conexión.'); return }
+  try { await cargarXLSX() } catch (e) { toast(e.message); return }
   const cods = codigos(); const tm = tipoMap()
   const tRows = []; cods.forEach(c => { tiemposOf(c.codigo).forEach(r => { tRows.push({ Cliente: c.cliente, Codigo: c.codigo, Descripcion: c.descripcion, Linea: c.linea, Operacion: r.op, Tipo: tm[r.op] || '', Tiempo_estandar_min: r.min, Und_hora: (uph(r.min) != null ? +uph(r.min).toFixed(1) : ''), Observado_min: (typeof r.obs === 'number' ? r.obs : ''), Valoracion_pct: (typeof r.val === 'number' ? r.val : ''), Suplementos_pct: (typeof r.supl === 'number' ? r.supl : '') }) }) })
   const estLabel = s => s === 'completo' ? 'Completo' : (s === 'incompleto' ? 'Incompleto' : 'Sin estudio')
