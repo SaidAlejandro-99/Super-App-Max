@@ -372,12 +372,14 @@ const horaRegistrada = r => r && (r.unidades != null || r.tm_causa)
 // las tarjetas de la lista, donde se calculan varios turnos a la vez.
 const regX = (X, asigId, h) => X.regs.get(asigId + '|' + h)
 // Operaciones con reglas especiales:
-// - Revisión va en pareja: dos personas revisan el mismo saco (una cantidad por hora para las dos).
+// - Revisión y Enhebre van en pareja: dos personas trabajan la misma pieza (una cantidad por hora
+//   para las dos, misma eficiencia). Revisión además va por mesas del turno; Enhebre va en su hoja.
 // - Patinador, soplado y perforación de bafles van con la meta de la línea: se califican al cierre.
 // - Pie de máquina (acompaña al DD5) y Líder de manguita: eficiencia promedio del grupo que acompañan.
 // - Manguita: subárea de la hoja; se agrega la persona y luego sus operaciones.
 const PIE = 'Pie de máquina', LIDER = 'Líder manguita', MANGUITA = 'manguita'
-const esPareja = n => /^revisi[oó]n$/i.test(n || '')
+const esRevision = n => /^revisi[oó]n$/i.test(n || '')
+const esPareja = n => esRevision(n) || /^enhebre$/i.test(n || '')
 const vaAlCierre = n => /^(patinador|soplado|perforaci[oó]n bafles)$/i.test(n || '')
 // Bloques que no se anotan hora a hora (meta del turno o promedio del grupo).
 const sinHoras = b => b.meta_origen === 'turno' || b.meta_origen === 'promedio'
@@ -1557,7 +1559,7 @@ function pintarBloque(b, r, horas, ed, esCuello, hermanos = []) {
         ${esMesa(b) ? '' : `<button class="btn sm ghost" data-a="editarBloque" data-id="${b.id}">✎ Editar</button>
         <button class="btn sm ghost danger" data-a="quitarBloque" data-id="${b.id}">Quitar</button>`}</div>` : ''}
     </div>
-    ${b.pareja ? '<div class="hint" style="margin:0 0 6px">Las dos personas revisan el mismo saco: se anota una sola cantidad por hora para la pareja y las dos quedan con la misma eficiencia.</div>' : ''}
+    ${b.pareja ? '<div class="hint" style="margin:0 0 6px">Las dos personas trabajan la misma pieza: se anota una sola cantidad por hora para la pareja y las dos quedan con la misma eficiencia.</div>' : ''}
     <div class="tablebox bh-grid"><table>
       <thead><tr><th class="bh-op">Operario</th>${horas.map(h => `<th class="num">${h.label}</th>`).join('')}<th class="num">Total</th><th class="num">Efic.</th></tr></thead>
       <tbody>
@@ -1818,11 +1820,11 @@ function modalOperacion(bloqueId) {
       : tipoMeta === 'turno' ? 'Va con la meta de la línea: solo agrega los nombres. Se califica al terminar con lo fabricado del turno ÷ meta del turno.'
       : tipoMeta === 'promedio' ? 'Máximo 2 personas. Su eficiencia es la eficiencia promedio del DD5 en el turno.'
       : m != null ? 'Meta escrita a mano: vale solo para este turno.' : 'Esta operación no tiene tiempo estudiado para esta referencia: escribe la meta (vale solo para este turno).'
-    if (esPareja(n) && !b) {
+    if (esRevision(n) && !b) {
       document.getElementById('op-tipo').innerHTML = '<span class="pill man">Meta del turno repartida por mesas</span>'
       document.getElementById('op-metabox').hidden = true
       hint.innerHTML = `<b>Revisión es de todo el turno</b> (todas las referencias). Al seguir eliges 1, 2 o 3 mesas, cada una en pareja, y repartes la meta del turno entre ellas.${mesasDe().length ? ' Este turno ya tiene mesas: se abren para editarlas.' : ''}`
-    } else if (esPareja(n)) hint.innerHTML += ' <b>Revisión va en pareja:</b> 2 personas, una sola cantidad por hora para las dos (la meta es de la pareja).'
+    } else if (esPareja(n)) hint.innerHTML += ` <b>${C.esc(n)} va en pareja:</b> 2 personas, una sola cantidad por hora para las dos y las dos quedan con la misma eficiencia (la meta es de la pareja).`
   }
   document.getElementById('op-tipo').addEventListener('click', e => { const x = e.target.closest('[data-t]'); if (!x) return; tipoMeta = x.dataset.t; refrescar(false); if (tipoMeta === 'manual') meta.focus() })
   if (b) sel.value = b.operacion
@@ -1842,7 +1844,7 @@ function modalOperacion(bloqueId) {
   document.getElementById('op-ok').addEventListener('click', () => {
     const nombre = op(); if (!nombre) { C.toast('Elige la operación.'); return }
     // Revisión nueva: va por mesas del turno.
-    if (esPareja(nombre) && !b) { C.closeModal(); modalMesas(); return }
+    if (esRevision(nombre) && !b) { C.closeModal(); modalMesas(); return }
     let mv = null
     if (tipoMeta === 'estudio') mv = metaEstudio(hoja.codigo, nombre)
     else if (tipoMeta === 'manual') {
@@ -1946,7 +1948,7 @@ function modalPersonas(bloqueId, despues) {
   const elegidos = new Set()
   const cupo = MAX_PERSONAS(b) - ya.size
   C.openModal(`<h3>Personas en ${C.esc(nombreBloque(b))}</h3>
-    ${Number.isFinite(cupo) ? `<div class="hint" style="color:var(--muted);font-size:12.5px;margin-bottom:8px">${b.pareja ? 'Revisión va en pareja: ' : ''}máximo ${MAX_PERSONAS(b)} personas${ya.size ? ` (ya hay ${ya.size})` : ''}.</div>` : ''}
+    ${Number.isFinite(cupo) ? `<div class="hint" style="color:var(--muted);font-size:12.5px;margin-bottom:8px">${b.pareja ? 'Va en pareja: ' : ''}máximo ${MAX_PERSONAS(b)} personas${ya.size ? ` (ya hay ${ya.size})` : ''}.</div>` : ''}
     <input class="search" style="width:100%" type="search" id="pe-q" placeholder="Buscar por nombre o cédula…" autocomplete="off">
     <div class="hlist" id="pe-res"></div>
     <div class="modal-actions" style="justify-content:space-between">
