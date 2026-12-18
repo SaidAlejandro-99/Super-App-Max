@@ -111,7 +111,7 @@ export async function render(el) {
     <h2>Cargar archivos</h2>
     <div class="hint">Escoge el Excel de cada uno. Se lee en este computador y solo se suben las columnas que usa la app; lo anterior se reemplaza. No gasta créditos de Netlify. Hazlo desde el PC: el de planning pesa 10 MB.</div>
   </div>
-  ${Object.entries(ARCHIVOS).map(([k, a]) => `
+  ${Object.entries(ARCHIVOS).filter(([k]) => C.role() === 'admin' || k === 'pedidos').map(([k, a]) => `
   <div class="section">
     <h2>${a.titulo}</h2>
     <div class="hint">Archivo: <b>${C.esc(a.archivo)}</b>. ${C.esc(a.que)}${ult[k] ? `<br>Última carga: <b>${C.esc(new Date(ult[k].fecha).toLocaleString('es-CO'))}</b> · ${C.esc(ult[k].resumen || '')}` : '<br>Aún no se ha cargado.'}</div>

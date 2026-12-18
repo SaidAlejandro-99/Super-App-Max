@@ -110,8 +110,10 @@ async function loadAll() {
 }
 
 /* ---------- Supabase: escritura ---------- */
+// Métodos y Tiempos lo editan el admin y el rol 'metodos'.
+const puedeMT = () => ROLE === 'admin' || ROLE === 'metodos'
 function requireWrite() {
-  if (ROLE !== 'admin') { toast('Modo visita: solo lectura.'); return false }
+  if (!puedeMT()) { toast('Modo visita: solo lectura.'); return false }
   return true
 }
 async function saveTiempos(code, rows, { sinRepintar = false } = {}) {
@@ -502,7 +504,7 @@ function renderEditor(el) {
     const t = tipoOf(r.op); return `<tr>
         <td class="num muted">${i + 1}</td><td>${esc(r.op)}${r.fuente ? `<div class="muted" style="font-size:11px" title="${esc(r.fuente)}">Desde Bi-horario${r.ts ? ' · ' + fmtDateShort(r.ts) : ''}</div>` : ''}</td>
         <td>${t === 'Costura' ? '<span class="pill cos">Costura</span>' : (t === 'Manual' ? '<span class="pill man">Manual</span>' : '<span class="pill no">?</span>')}</td>
-        <td class="num"><input type="number" step="0.01" min="0" value="${r.min == null ? '' : r.min}" data-i="${i}" class="tmin" ${ROLE !== 'admin' ? 'disabled' : ''}></td>
+        <td class="num"><input type="number" step="0.01" min="0" value="${r.min == null ? '' : r.min}" data-i="${i}" class="tmin" ${!puedeMT() ? 'disabled' : ''}></td>
         <td class="num">${uph(r.min) != null ? fmt(uph(r.min), 1) : '—'}</td>
         <td class="nowrap"><button class="btn sm go admin-only" data-act="openCrono" data-arg="${i}" title="Tomar tiempo con cronómetro">⏱ Tomar</button> ${r.muestras && r.muestras.length ? `<button class="btn sm ghost" data-act="verRegistro" data-arg="${i}" title="Ver muestras tomadas">👁 ${r.muestras.length}</button> ` : ''}<button class="btn sm danger admin-only" data-act="delRow" data-arg="${i}">Quitar</button></td>
       </tr>`
@@ -582,7 +584,7 @@ function verRegistro(i) {
       <div class="row"><label>Producción por hora</label><span class="mono">${uph(r.min) != null ? fmt(uph(r.min), 1) + ' und/hora' : '—'}</span></div>
       <div class="sw-te"><span style="font-size:12.5px;color:var(--muted);text-transform:uppercase;letter-spacing:.5px">Tiempo estándar</span><span class="v">${fmt(r.min)} min</span></div>
     </div>
-    <div class="modal-actions"><button class="btn ghost" data-act="closeModal">Cerrar</button>${ROLE === 'admin' ? `<button class="btn go" data-act="verRegToCrono" data-arg="${i}">Volver a tomar</button>` : ''}</div>`)
+    <div class="modal-actions"><button class="btn ghost" data-act="closeModal">Cerrar</button>${puedeMT() ? `<button class="btn go" data-act="verRegToCrono" data-arg="${i}">Volver a tomar</button>` : ''}</div>`)
 }
 function verRegToCrono(i) { closeModal(); openCrono(i) }
 
@@ -923,7 +925,7 @@ function render() {
   else if (curTab === 'bihorario') renderDesdeBH()
   // Cargar archivos se pinta una vez al entrar a la pestaña: así una recarga de datos
   // (por ejemplo, tras cargar el plan) no borra los archivos que ya se escogieron.
-  else if (curTab === 'cargas') { const p = document.getElementById('p-cargas'); if (ROLE !== 'admin') setTab('resumen'); else if (!p.dataset.listo) { p.dataset.listo = '1'; cargas.render(p) } }
+  else if (curTab === 'cargas') { const p = document.getElementById('p-cargas'); if (!puedeMT()) setTab('resumen'); else if (!p.dataset.listo) { p.dataset.listo = '1'; cargas.render(p) } }
 }
 document.querySelectorAll('nav.tabs button').forEach(b => b.addEventListener('click', () => setTab(b.dataset.tab)))
 document.getElementById('exportBtn').addEventListener('click', exportExcel)
@@ -988,13 +990,14 @@ cargas.init({ ...ctx, alCargar: k => { if (k === 'pedidos') loadAll(); if (k ===
 function setRole(perfil) {
   PERFIL = perfil
   // 'admin' edita todo; 'supervisor' llena el Bi-horario y ve el Módulo 1 en solo lectura.
+  // 'metodos' administra Métodos y Tiempos (y carga el PLANNING); el resto lo ve en solo lectura.
   // 'calidad' solo consulta pedidos en el Bi-horario (trazabilidad y liberación).
-  ROLE = perfil && ['admin', 'supervisor', 'calidad'].includes(perfil.rol) ? perfil.rol : 'visita'
-  document.body.classList.toggle('visita', ROLE !== 'admin')
+  ROLE = perfil && ['admin', 'supervisor', 'calidad', 'metodos'].includes(perfil.rol) ? perfil.rol : 'visita'
+  document.body.classList.toggle('visita', !puedeMT())   // en Métodos y Tiempos; los otros módulos miran el rol
   document.body.classList.toggle('es-admin', ROLE === 'admin')
   document.body.classList.toggle('calidad', ROLE === 'calidad')
   const rc = document.getElementById('rolechip')
-  const etiqueta = { admin: 'Administrador', supervisor: 'Supervisor', visita: 'Solo lectura', calidad: 'Calidad · Pedidos' }[ROLE]
+  const etiqueta = { admin: 'Administrador', supervisor: 'Supervisor', visita: 'Solo lectura', calidad: 'Calidad · Pedidos', metodos: 'Métodos y Tiempos' }[ROLE]
   if (rc) rc.textContent = `${perfil && perfil.nombre ? perfil.nombre + ' · ' : ''}${etiqueta}`
 }
 async function entrar(session) {
